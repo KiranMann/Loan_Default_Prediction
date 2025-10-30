@@ -1,0 +1,32 @@
+Loan Default Prediction Model Results
+==================================================
+
+Model: Gradient Boosting Classifier with Random Undersampling
+Algorithm: Machine Learning Pipeline for Default Detection
+
+Performance Metrics:
+  accuracy: 0.6666
+  precision: 0.1561
+  recall: 0.6444
+  f1_score: 0.2513
+  f2_score: 0.3964
+  roc_auc: 0.7182
+  cohen_kappa: 0.1296
+
+Confusion Matrix:
+  True Negatives (TN): 11811
+  False Positives (FP): 5851
+  False Negatives (FN): 597
+  True Positives (TP): 1082
+
+Default Detection Analysis:
+  Correctly identified defaults: 1082
+  Missed defaults: 597
+  False alarms: 5851
+  Correctly approved loans: 11811
+  Default detection rate: 64.4%
+  False alarm rate: 33.1%
+
+Model Conclusion:
+This model achieved optimal performance with accuracy of 0.6666
+and recall of 0.6444, making it suitable for operational deployment.

@@ -1,0 +1,116 @@
+[
+  {
+    "name": "model_id",
+    "type": "STRING",
+    "mode": "REQUIRED",
+    "description": "Unique identifier for the model"
+  },
+  {
+    "name": "model_version",
+    "type": "STRING",
+    "mode": "REQUIRED",
+    "description": "Version of the model"
+  },
+  {
+    "name": "model_type",
+    "type": "STRING",
+    "mode": "REQUIRED",
+    "description": "Type of model (gradient_boosting, random_forest, etc.)"
+  },
+  {
+    "name": "training_timestamp",
+    "type": "TIMESTAMP",
+    "mode": "REQUIRED",
+    "description": "When the model was trained"
+  },
+  {
+    "name": "deployment_timestamp",
+    "type": "TIMESTAMP",
+    "mode": "NULLABLE",
+    "description": "When the model was deployed"
+  },
+  {
+    "name": "accuracy",
+    "type": "FLOAT",
+    "mode": "NULLABLE",
+    "description": "Model accuracy on test set"
+  },
+  {
+    "name": "f1_score",
+    "type": "FLOAT",
+    "mode": "NULLABLE",
+    "description": "F1 score on test set"
+  },
+  {
+    "name": "precision",
+    "type": "FLOAT",
+    "mode": "NULLABLE",
+    "description": "Precision on test set"
+  },
+  {
+    "name": "recall",
+    "type": "FLOAT",
+    "mode": "NULLABLE",
+    "description": "Recall on test set"
+  },
+  {
+    "name": "auc_score",
+    "type": "FLOAT",
+    "mode": "NULLABLE",
+    "description": "AUC-ROC score"
+  },
+  {
+    "name": "hyperparameters",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "JSON string of model hyperparameters"
+  },
+  {
+    "name": "feature_count",
+    "type": "INTEGER",
+    "mode": "NULLABLE",
+    "description": "Number of features used by the model"
+  },
+  {
+    "name": "training_data_size",
+    "type": "INTEGER",
+    "mode": "NULLABLE",
+    "description": "Size of training dataset"
+  },
+  {
+    "name": "validation_data_size",
+    "type": "INTEGER",
+    "mode": "NULLABLE",
+    "description": "Size of validation dataset"
+  },
+  {
+    "name": "is_active",
+    "type": "BOOLEAN",
+    "mode": "REQUIRED",
+    "description": "Whether this model version is currently active"
+  },
+  {
+    "name": "model_artifact_uri",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "GCS URI where model artifacts are stored"
+  },
+  {
+    "name": "created_by",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "User or service that created the model"
+  },
+  {
+    "name": "tags",
+    "type": "STRING",
+    "mode": "REPEATED",
+    "description": "Tags associated with the model"
+  },
+  {
+    "name": "model_description",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Description of the model"
+  }
+]

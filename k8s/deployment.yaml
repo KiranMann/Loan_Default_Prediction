@@ -1,0 +1,227 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: loan-default-prediction
+  namespace: default
+  labels:
+    app: loan-default-prediction
+    version: v1
+    project: loandefaultprediction-kiran
+spec:
+  replicas: 3
+  selector:
+    matchLabels:
+      app: loan-default-prediction
+      version: v1
+  template:
+    metadata:
+      labels:
+        app: loan-default-prediction
+        version: v1
+        project: loandefaultprediction-kiran
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "8080"
+        prometheus.io/path: "/metrics"
+    spec:
+      serviceAccountName: ml-pipeline-workload-identity
+      containers:
+      - name: ml-service
+        image: gcr.io/loandefaultprediction-kiran/loan-default-prediction:latest
+        ports:
+        - containerPort: 8080
+          name: http
+        - containerPort: 8090
+          name: metrics
+        env:
+        - name: GCP_PROJECT_ID
+          value: "loandefaultprediction-kiran"
+        - name: GOOGLE_CLOUD_PROJECT
+          value: "loandefaultprediction-kiran"
+        - name: ENVIRONMENT
+          value: "production"
+        - name: MODEL_VERSION
+          value: "v1.0.0"
+        - name: GCS_BUCKET_ARTIFACTS
+          value: "loandefaultprediction-kiran-ml-artifacts"
+        - name: GCS_BUCKET_DATA
+          value: "loandefaultprediction-kiran-ml-data"
+        - name: BIGQUERY_DATASET
+          value: "loan_default_prediction"
+        - name: PUBSUB_TOPIC
+          value: "ml-pipeline-events"
+        resources:
+          requests:
+            memory: "1Gi"
+            cpu: "500m"
+          limits:
+            memory: "2Gi"
+            cpu: "1000m"
+        livenessProbe:
+          httpGet:
+            path: /health
+            port: 8080
+          initialDelaySeconds: 30
+          periodSeconds: 10
+          timeoutSeconds: 5
+          failureThreshold: 3
+        readinessProbe:
+          httpGet:
+            path: /ready
+            port: 8080
+          initialDelaySeconds: 5
+          periodSeconds: 5
+          timeoutSeconds: 3
+          successThreshold: 1
+          failureThreshold: 3
+        volumeMounts:
+        - name: model-cache
+          mountPath: /app/model_cache
+        - name: logs
+          mountPath: /app/logs
+      volumes:
+      - name: model-cache
+        emptyDir:
+          sizeLimit: 1Gi
+      - name: logs
+        emptyDir:
+          sizeLimit: 500Mi
+      nodeSelector:
+        cloud.google.com/gke-nodepool: ml-node-pool
+      tolerations:
+      - key: "ml-workload"
+        operator: "Equal"
+        value: "true"
+        effect: "NoSchedule"
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: loan-default-prediction-service
+  namespace: default
+  labels:
+    app: loan-default-prediction
+    project: loandefaultprediction-kiran
+  annotations:
+    cloud.google.com/load-balancer-type: "Internal"
+spec:
+  selector:
+    app: loan-default-prediction
+  ports:
+  - name: http
+    port: 80
+    targetPort: 8080
+    protocol: TCP
+  - name: metrics
+    port: 8090
+    targetPort: 8090
+    protocol: TCP
+  type: LoadBalancer
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: ml-pipeline-workload-identity
+  namespace: default
+  annotations:
+    iam.gke.io/gcp-service-account: ml-pipeline-service@loandefaultprediction-kiran.iam.gserviceaccount.com
+  labels:
+    app: loan-default-prediction
+    project: loandefaultprediction-kiran
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: loan-default-prediction-hpa
+  namespace: default
+  labels:
+    app: loan-default-prediction
+    project: loandefaultprediction-kiran
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: loan-default-prediction
+  minReplicas: 2
+  maxReplicas: 10
+  metrics:
+  - type: Resource
+    resource:
+      name: cpu
+      target:
+        type: Utilization
+        averageUtilization: 70
+  - type: Resource
+    resource:
+      name: memory
+      target:
+        type: Utilization
+        averageUtilization: 80
+  behavior:
+    scaleUp:
+      stabilizationWindowSeconds: 300
+      policies:
+      - type: Percent
+        value: 100
+        periodSeconds: 15
+      - type: Pods
+        value: 2
+        periodSeconds: 60
+    scaleDown:
+      stabilizationWindowSeconds: 300
+      policies:
+      - type: Percent
+        value: 10
+        periodSeconds: 60
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: loan-default-prediction-pdb
+  namespace: default
+  labels:
+    app: loan-default-prediction
+    project: loandefaultprediction-kiran
+spec:
+  minAvailable: 2
+  selector:
+    matchLabels:
+      app: loan-default-prediction
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: loan-default-prediction-netpol
+  namespace: default
+  labels:
+    app: loan-default-prediction
+    project: loandefaultprediction-kiran
+spec:
+  podSelector:
+    matchLabels:
+      app: loan-default-prediction
+  policyTypes:
+  - Ingress
+  - Egress
+  ingress:
+  - from:
+    - namespaceSelector:
+        matchLabels:
+          name: monitoring
+    - namespaceSelector:
+        matchLabels:
+          name: istio-system
+    ports:
+    - protocol: TCP
+      port: 8080
+    - protocol: TCP
+      port: 8090
+  egress:
+  - to: []
+    ports:
+    - protocol: TCP
+      port: 443  # HTTPS to GCP APIs
+    - protocol: TCP
+      port: 53   # DNS
+    - protocol: UDP
+      port: 53   # DNS

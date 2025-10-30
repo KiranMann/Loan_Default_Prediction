@@ -1,0 +1,81 @@
+# Cloud Build trigger configuration
+apiVersion: cloudbuild.googleapis.com/v1alpha1
+kind: BuildTrigger
+metadata:
+  name: loan-default-prediction-ci-cd
+  project: loandefaultprediction-kiran
+spec:
+  # Trigger configuration
+  triggerTemplate:
+    branchName: main
+    projectId: loandefaultprediction-kiran
+    repoName: loan-default-prediction  # Replace with your actual repo name
+  
+  # Build configuration file
+  filename: cloudbuild.yaml
+  
+  # Description
+  description: "CI/CD pipeline for loan default prediction ML project"
+  
+  # Additional configuration
+  includedFiles:
+    - "modules/**"
+    - "tests/**"
+    - "Dockerfile"
+    - "requirements.txt"
+    - "k8s/**"
+    - "vertex_ai/**"
+  
+  # Build substitutions
+  substitutions:
+    _CLUSTER_NAME: ml-pipeline-cluster
+    _CLUSTER_LOCATION: us-central1-a
+    _SERVICE_NAME: loan-default-prediction
+    _ENVIRONMENT: production
+    _MODEL_VERSION: ${SHORT_SHA}
+
+---
+# Additional Cloud Build configuration for manual triggers
+apiVersion: cloudbuild.googleapis.com/v1alpha1
+kind: BuildTrigger
+metadata:
+  name: loan-default-retrain-trigger
+  project: loandefaultprediction-kiran
+spec:
+  # Manual trigger for retraining
+  triggerTemplate:
+    branchName: main
+    projectId: loandefaultprediction-kiran
+    repoName: loan-default-prediction
+  
+  # Custom build steps for retraining
+  build:
+    steps:
+    # Step 1: Trigger Vertex AI training job
+    - name: 'gcr.io/cloud-builders/gcloud'
+      entrypoint: 'bash'
+      args:
+        - '-c'
+        - |
+          gcloud ai custom-jobs create \
+            --region=us-central1 \
+            --display-name="loan-default-retrain-${BUILD_ID}" \
+            --config=vertex_ai/training_job.yaml \
+            --project=${PROJECT_ID}
+    
+    # Step 2: Wait for training completion and update model registry
+    - name: 'gcr.io/cloud-builders/gcloud'
+      entrypoint: 'bash'
+      args:
+        - '-c'
+        - |
+          echo "Training job submitted. Monitor progress in Vertex AI console."
+          echo "https://console.cloud.google.com/vertex-ai/training/custom-jobs?project=${PROJECT_ID}"
+    
+    timeout: '7200s'  # 2 hours
+  
+  description: "Manual trigger for model retraining"
+  
+  substitutions:
+    _RETRAIN_REASON: "Manual trigger"
+    _MODEL_VERSION: "retrain-${SHORT_SHA}"

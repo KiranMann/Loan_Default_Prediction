@@ -1,0 +1,122 @@
+groups:
+- name: ml_pipeline_alerts
+  rules:
+  - alert: HighModelErrorRate
+    expr: ml_model_error_rate > 0.1
+    for: 5m
+    labels:
+      severity: critical
+      team: ml_engineering
+      project: loandefaultprediction-kiran
+    annotations:
+      summary: "High error rate in ML model predictions"
+      description: "Model error rate is {{ $value | humanizePercentage }} for the last 5 minutes"
+      runbook_url: "https://docs.company.com/runbooks/ml-model-errors"
+
+  - alert: ModelPerformanceDegradation
+    expr: ml_model_accuracy < 0.8
+    for: 10m
+    labels:
+      severity: warning
+      team: ml_engineering
+      project: loandefaultprediction-kiran
+    annotations:
+      summary: "ML model performance degradation detected"
+      description: "Model accuracy has dropped to {{ $value | humanizePercentage }}"
+      runbook_url: "https://docs.company.com/runbooks/model-performance"
+
+  - alert: DataDriftDetected
+    expr: ml_data_drift_score > 0.05
+    for: 15m
+    labels:
+      severity: warning
+      team: ml_engineering
+      project: loandefaultprediction-kiran
+    annotations:
+      summary: "Data drift detected in input features"
+      description: "Data drift score is {{ $value }} indicating significant distribution changes"
+      runbook_url: "https://docs.company.com/runbooks/data-drift"
+
+  - alert: PredictionLatencyHigh
+    expr: ml_prediction_latency_p95 > 2
+    for: 5m
+    labels:
+      severity: warning
+      team: ml_engineering
+      project: loandefaultprediction-kiran
+    annotations:
+      summary: "High prediction latency detected"
+      description: "95th percentile prediction latency is {{ $value }}s"
+      runbook_url: "https://docs.company.com/runbooks/prediction-latency"
+
+  - alert: MLServiceDown
+    expr: up{job="loan-default-prediction"} == 0
+    for: 1m
+    labels:
+      severity: critical
+      team: ml_engineering
+      project: loandefaultprediction-kiran
+    annotations:
+      summary: "ML prediction service is down"
+      description: "ML prediction service has been down for more than 1 minute"
+      runbook_url: "https://docs.company.com/runbooks/service-down"
+
+  - alert: HighMemoryUsage
+    expr: (container_memory_usage_bytes{pod=~"loan-default-prediction.*"} / container_spec_memory_limit_bytes) > 0.9
+    for: 5m
+    labels:
+      severity: warning
+      team: ml_engineering
+      project: loandefaultprediction-kiran
+    annotations:
+      summary: "High memory usage in ML service"
+      description: "Memory usage is {{ $value | humanizePercentage }} of limit"
+      runbook_url: "https://docs.company.com/runbooks/high-memory"
+
+  - alert: HighCPUUsage
+    expr: rate(container_cpu_usage_seconds_total{pod=~"loan-default-prediction.*"}[5m]) > 0.8
+    for: 5m
+    labels:
+      severity: warning
+      team: ml_engineering
+      project: loandefaultprediction-kiran
+    annotations:
+      summary: "High CPU usage in ML service"
+      description: "CPU usage is {{ $value | humanizePercentage }}"
+      runbook_url: "https://docs.company.com/runbooks/high-cpu"
+
+  - alert: ModelRetrainingRequired
+    expr: days_since_last_model_training > 30
+    for: 1h
+    labels:
+      severity: info
+      team: ml_engineering
+      project: loandefaultprediction-kiran
+    annotations:
+      summary: "Model retraining may be required"
+      description: "Model has not been retrained for {{ $value }} days"
+      runbook_url: "https://docs.company.com/runbooks/model-retraining"
+
+  - alert: BigQueryTableErrors
+    expr: bigquery_table_error_rate > 0.05
+    for: 5m
+    labels:
+      severity: warning
+      team: ml_engineering
+      project: loandefaultprediction-kiran
+    annotations:
+      summary: "High error rate in BigQuery operations"
+      description: "BigQuery error rate is {{ $value | humanizePercentage }}"
+      runbook_url: "https://docs.company.com/runbooks/bigquery-errors"
+
+  - alert: GCSAccessErrors
+    expr: gcs_access_error_rate > 0.05
+    for: 5m
+    labels:
+      severity: warning
+      team: ml_engineering
+      project: loandefaultprediction-kiran
+    annotations:
+      summary: "High error rate in Google Cloud Storage access"
+      description: "GCS access error rate is {{ $value | humanizePercentage }}"
+      runbook_url: "https://docs.company.com/runbooks/gcs-errors"

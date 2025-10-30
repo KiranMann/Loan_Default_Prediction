@@ -1,0 +1,122 @@
+[
+  {
+    "name": "loan_id",
+    "type": "STRING",
+    "mode": "REQUIRED",
+    "description": "Unique identifier for the loan application"
+  },
+  {
+    "name": "person_age",
+    "type": "INTEGER",
+    "mode": "NULLABLE",
+    "description": "Age of the loan applicant"
+  },
+  {
+    "name": "person_income",
+    "type": "FLOAT",
+    "mode": "NULLABLE",
+    "description": "Annual income of the loan applicant"
+  },
+  {
+    "name": "person_home_ownership",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Home ownership status (RENT, MORTGAGE, OWN, OTHER)"
+  },
+  {
+    "name": "person_emp_length",
+    "type": "FLOAT",
+    "mode": "NULLABLE",
+    "description": "Employment length in years"
+  },
+  {
+    "name": "loan_intent",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Purpose of the loan (PERSONAL, EDUCATION, MEDICAL, etc.)"
+  },
+  {
+    "name": "loan_grade",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Loan grade assigned by the lender"
+  },
+  {
+    "name": "loan_amnt",
+    "type": "FLOAT",
+    "mode": "NULLABLE",
+    "description": "Loan amount requested"
+  },
+  {
+    "name": "loan_int_rate",
+    "type": "FLOAT",
+    "mode": "NULLABLE",
+    "description": "Interest rate for the loan"
+  },
+  {
+    "name": "loan_status",
+    "type": "INTEGER",
+    "mode": "NULLABLE",
+    "description": "Loan approval status (0=approved, 1=rejected)"
+  },
+  {
+    "name": "loan_percent_income",
+    "type": "FLOAT",
+    "mode": "NULLABLE",
+    "description": "Loan amount as percentage of income"
+  },
+  {
+    "name": "cb_person_default_on_file",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Historical default information (Y/N)"
+  },
+  {
+    "name": "cb_person_cred_hist_length",
+    "type": "INTEGER",
+    "mode": "NULLABLE",
+    "description": "Credit history length in years"
+  },
+  {
+    "name": "default_prediction",
+    "type": "INTEGER",
+    "mode": "NULLABLE",
+    "description": "Target variable - loan default prediction (0=no default, 1=default)"
+  },
+  {
+    "name": "prediction_probability",
+    "type": "FLOAT",
+    "mode": "NULLABLE",
+    "description": "Probability of default prediction"
+  },
+  {
+    "name": "model_version",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Version of the model used for prediction"
+  },
+  {
+    "name": "prediction_timestamp",
+    "type": "TIMESTAMP",
+    "mode": "NULLABLE",
+    "description": "Timestamp when prediction was made"
+  },
+  {
+    "name": "data_ingestion_timestamp",
+    "type": "TIMESTAMP",
+    "mode": "REQUIRED",
+    "description": "Timestamp when data was ingested into BigQuery"
+  },
+  {
+    "name": "feature_engineering_version",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Version of feature engineering pipeline used"
+  },
+  {
+    "name": "data_source",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Source of the data (batch, streaming, api)"
+  }
+]

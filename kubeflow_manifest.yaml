@@ -1,0 +1,389 @@
+apiVersion: argoproj.io/v1alpha1
+kind: WorkflowTemplate
+metadata:
+  name: loan-default-prediction-pipeline
+  namespace: kubeflow
+  labels:
+    app: loan-default-prediction
+    version: v1.0.0
+    project: loandefaultprediction-kiran
+  annotations:
+    description: "Complete ML pipeline for loan default prediction on GCP"
+    author: "Kiran Mann"
+    gcp.project: "loandefaultprediction-kiran"
+spec:
+  entrypoint: loan-default-pipeline
+  
+  # Global parameters
+  arguments:
+    parameters:
+    - name: data-path
+      value: "gs://loandefaultprediction-kiran-ml-data/processed_data.csv"
+    - name: model-version
+      value: "v1.0"
+    - name: project-id
+      value: "loandefaultprediction-kiran"
+    - name: region
+      value: "us-central1"
+  
+  # Volume templates for shared storage
+  volumeClaimTemplates:
+  - metadata:
+      name: pipeline-storage
+    spec:
+      accessModes: [ "ReadWriteOnce" ]
+      resources:
+        requests:
+          storage: 10Gi
+      storageClassName: standard
+  
+  templates:
+  # Main pipeline template
+  - name: loan-default-pipeline
+    dag:
+      tasks:
+      - name: load-data
+        template: load-and-validate-data
+        arguments:
+          parameters:
+          - name: data-path
+            value: "{{workflow.parameters.data-path}}"
+      
+      - name: feature-engineering
+        template: feature-engineering
+        dependencies: [load-data]
+        arguments:
+          artifacts:
+          - name: input-data
+            from: "{{tasks.load-data.outputs.artifacts.processed-data}}"
+      
+      - name: train-model
+        template: train-model
+        dependencies: [feature-engineering]
+        arguments:
+          artifacts:
+          - name: features-data
+            from: "{{tasks.feature-engineering.outputs.artifacts.engineered-features}}"
+      
+      - name: evaluate-model
+        template: evaluate-model
+        dependencies: [train-model]
+        arguments:
+          artifacts:
+          - name: model
+            from: "{{tasks.train-model.outputs.artifacts.trained-model}}"
+          - name: test-data
+            from: "{{tasks.feature-engineering.outputs.artifacts.engineered-features}}"
+      
+      - name: monitor-model
+        template: monitor-model
+        dependencies: [train-model, evaluate-model]
+        arguments:
+          artifacts:
+          - name: model
+            from: "{{tasks.train-model.outputs.artifacts.trained-model}}"
+          - name: reference-data
+            from: "{{tasks.feature-engineering.outputs.artifacts.engineered-features}}"
+
+  # Data loading and validation template
+  - name: load-and-validate-data
+    inputs:
+      parameters:
+      - name: data-path
+    outputs:
+      artifacts:
+      - name: processed-data
+        path: /tmp/processed_data.csv
+    container:
+      image: gcr.io/loandefaultprediction-kiran/loan-default-prediction:latest
+      imagePullPolicy: Always
+      command: [python]
+      args: ["-m", "modules.data_processing", "--input", "{{inputs.parameters.data-path}}", "--output", "/tmp/processed_data.csv"]
+      env:
+      - name: GOOGLE_CLOUD_PROJECT
+        value: "loandefaultprediction-kiran"
+      - name: GCS_BUCKET_DATA
+        value: "loandefaultprediction-kiran-ml-data"
+      - name: BIGQUERY_DATASET
+        value: "loan_default_prediction"
+      resources:
+        requests:
+          memory: "2Gi"
+          cpu: "1000m"
+        limits:
+          memory: "4Gi"
+          cpu: "2000m"
+      volumeMounts:
+      - name: pipeline-storage
+        mountPath: /data
+      - name: pipeline-storage
+        mountPath: /tmp
+        subPath: tmp
+
+  # Feature engineering template
+  - name: feature-engineering
+    inputs:
+      artifacts:
+      - name: input-data
+        path: /tmp/input_data.csv
+    outputs:
+      artifacts:
+      - name: engineered-features
+        path: /tmp/engineered_features.csv
+      - name: feature-info
+        path: /tmp/feature_info.json
+    container:
+      image: loan-default-prediction:latest
+      imagePullPolicy: Always
+      command: [python]
+      args: ["-m", "modules.feature_engineering", "--input", "/tmp/input_data.csv", "--output", "/tmp/engineered_features.csv"]
+      resources:
+        requests:
+          memory: "2Gi"
+          cpu: "1000m"
+        limits:
+          memory: "4Gi"
+          cpu: "2000m"
+      volumeMounts:
+      - name: pipeline-storage
+        mountPath: /tmp
+        subPath: tmp
+
+  # Model training template
+  - name: train-model
+    inputs:
+      artifacts:
+      - name: features-data
+        path: /tmp/features_data.csv
+    outputs:
+      artifacts:
+      - name: trained-model
+        path: /tmp/model.pkl
+      - name: training-metrics
+        path: /tmp/training_metrics.json
+    container:
+      image: loan-default-prediction:latest
+      imagePullPolicy: Always
+      command: [python]
+      args: ["-m", "modules.model_training", "--input", "/tmp/features_data.csv", "--model-output", "/tmp/model.pkl", "--metrics-output", "/tmp/training_metrics.json"]
+      resources:
+        requests:
+          memory: "4Gi"
+          cpu: "2000m"
+        limits:
+          memory: "8Gi"
+          cpu: "4000m"
+      volumeMounts:
+      - name: pipeline-storage
+        mountPath: /tmp
+        subPath: tmp
+
+  # Model evaluation template
+  - name: evaluate-model
+    inputs:
+      artifacts:
+      - name: model
+        path: /tmp/model.pkl
+      - name: test-data
+        path: /tmp/test_data.csv
+    outputs:
+      artifacts:
+      - name: evaluation-report
+        path: /tmp/evaluation_report.json
+      - name: evaluation-plots
+        path: /tmp/plots.tar.gz
+    container:
+      image: loan-default-prediction:latest
+      imagePullPolicy: Always
+      command: [python]
+      args: ["-m", "modules.evaluation", "--model", "/tmp/model.pkl", "--test-data", "/tmp/test_data.csv", "--output", "/tmp/evaluation_report.json"]
+      resources:
+        requests:
+          memory: "2Gi"
+          cpu: "1000m"
+        limits:
+          memory: "4Gi"
+          cpu: "2000m"
+      volumeMounts:
+      - name: pipeline-storage
+        mountPath: /tmp
+        subPath: tmp
+
+  # Model monitoring template
+  - name: monitor-model
+    inputs:
+      artifacts:
+      - name: model
+        path: /tmp/model.pkl
+      - name: reference-data
+        path: /tmp/reference_data.csv
+    outputs:
+      artifacts:
+      - name: monitoring-report
+        path: /tmp/monitoring_report.json
+    container:
+      image: loan-default-prediction:latest
+      imagePullPolicy: Always
+      command: [python]
+      args: ["-m", "modules.monitoring", "--model", "/tmp/model.pkl", "--reference-data", "/tmp/reference_data.csv", "--output", "/tmp/monitoring_report.json"]
+      resources:
+        requests:
+          memory: "1Gi"
+          cpu: "500m"
+        limits:
+          memory: "2Gi"
+          cpu: "1000m"
+      volumeMounts:
+      - name: pipeline-storage
+        mountPath: /tmp
+        subPath: tmp
+
+---
+# ConfigMap for pipeline configuration
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: loan-default-prediction-config
+  namespace: kubeflow
+data:
+  config.yaml: |
+    pipeline:
+      name: "loan-default-prediction"
+      version: "v1.0.0"
+      description: "ML pipeline for loan default prediction"
+    
+    model:
+      type: "gradient_boosting"
+      sampling_strategy: "undersampling"
+      random_state: 42
+    
+    data:
+      validation_schema: "loan_data_schema"
+      train_test_split: 0.8
+      cv_folds: 5
+    
+    monitoring:
+      drift_threshold: 0.05
+      performance_threshold: 0.05
+      alert_email: "ml-team@company.com"
+    
+    resources:
+      training:
+        memory: "8Gi"
+        cpu: "4000m"
+      inference:
+        memory: "2Gi"
+        cpu: "1000m"
+
+---
+# Service for model serving (optional)
+apiVersion: v1
+kind: Service
+metadata:
+  name: loan-default-prediction-service
+  namespace: kubeflow
+  labels:
+    app: loan-default-prediction
+spec:
+  selector:
+    app: loan-default-prediction
+  ports:
+  - port: 8080
+    targetPort: 8080
+    protocol: TCP
+    name: http
+  type: ClusterIP
+
+---
+# RBAC for pipeline execution
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  namespace: kubeflow
+  name: loan-default-prediction-role
+rules:
+- apiGroups: [""]
+  resources: ["pods", "configmaps", "secrets"]
+  verbs: ["get", "list", "create", "update", "patch", "delete"]
+- apiGroups: ["argoproj.io"]
+  resources: ["workflows", "workflowtemplates"]
+  verbs: ["get", "list", "create", "update", "patch", "delete"]
+
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: loan-default-prediction-rolebinding
+  namespace: kubeflow
+subjects:
+- kind: ServiceAccount
+  name: default
+  namespace: kubeflow
+roleRef:
+  kind: Role
+  name: loan-default-prediction-role
+  apiGroup: rbac.authorization.k8s.io
+
+---
+# PersistentVolumeClaim for shared storage
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: loan-default-prediction-storage
+  namespace: kubeflow
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 20Gi
+  storageClassName: standard
+
+---
+# CronJob for scheduled retraining
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: loan-default-prediction-retrain
+  namespace: kubeflow
+spec:
+  schedule: "0 0 1 * *"  # Monthly on 1st day at midnight
+  jobTemplate:
+    spec:
+      template:
+        spec:
+          containers:
+          - name: retrain-trigger
+            image: curlimages/curl:latest
+            command:
+            - /bin/sh
+            - -c
+            - |
+              curl -X POST http://argo-workflows-server.kubeflow.svc.cluster.local:2746/api/v1/workflows/kubeflow \
+                -H "Content-Type: application/json" \
+                -d '{
+                  "workflow": {
+                    "metadata": {
+                      "generateName": "loan-default-retrain-",
+                      "namespace": "kubeflow"
+                    },
+                    "spec": {
+                      "workflowTemplateRef": {
+                        "name": "loan-default-prediction-pipeline"
+                      },
+                      "arguments": {
+                        "parameters": [
+                          {
+                            "name": "data-path",
+                            "value": "/data/new_data.csv"
+                          },
+                          {
+                            "name": "model-version",
+                            "value": "retrain-$(date +%Y%m%d)"
+                          }
+                        ]
+                      }
+                    }
+                  }
+                }'
+          restartPolicy: OnFailure

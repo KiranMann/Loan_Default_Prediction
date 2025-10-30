@@ -1,0 +1,39 @@
+# Airflow requirements for loan default prediction pipeline
+
+# Core Airflow
+apache-airflow==2.5.0
+apache-airflow-providers-postgres==5.4.0
+apache-airflow-providers-celery==3.1.0
+apache-airflow-providers-redis==3.2.0
+
+# Database drivers
+psycopg2-binary==2.9.5
+redis==4.5.1
+
+# ML and Data Science
+pandas==1.5.3
+numpy==1.24.2
+scikit-learn==1.2.1
+imbalanced-learn==0.10.1
+matplotlib==3.6.3
+seaborn==0.12.2
+joblib==1.2.0
+
+# Data validation
+pydantic==1.10.6
+
+# Monitoring and observability
+prometheus-client==0.16.0
+mlflow==2.1.1
+
+# API and communication
+requests==2.28.2
+slack-sdk==3.20.1
+
+# Utilities
+python-dateutil==2.8.2
+pytz==2022.7.1
+
+# Development and testing
+pytest==7.2.1
+pytest-airflow==0.4.0

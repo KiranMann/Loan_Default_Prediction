@@ -1,0 +1,49 @@
+workerPoolSpecs:
+  - machineSpec:
+      machineType: n1-highmem-4
+      acceleratorType: null
+      acceleratorCount: 0
+    replicaCount: 1
+    containerSpec:
+      imageUri: gcr.io/loandefaultprediction-kiran/loan-default-prediction:latest
+      command:
+        - python
+        - -m
+        - modules.model_training
+      args:
+        - --input-data
+        - gs://loandefaultprediction-kiran-ml-data/processed_data.csv
+        - --output-model
+        - gs://loandefaultprediction-kiran-ml-artifacts/models/gradient_boosting_model.pkl
+        - --metrics-output
+        - gs://loandefaultprediction-kiran-ml-artifacts/metrics/training_metrics.json
+      env:
+        - name: GCP_PROJECT_ID
+          value: loandefaultprediction-kiran
+        - name: GCS_BUCKET_ARTIFACTS
+          value: loandefaultprediction-kiran-ml-artifacts
+        - name: GCS_BUCKET_DATA
+          value: loandefaultprediction-kiran-ml-data
+        - name: PYTHONPATH
+          value: /app
+    diskSpec:
+      bootDiskType: pd-ssd
+      bootDiskSizeGb: 100
+
+# Scheduling and resource configuration
+scheduling:
+  timeout: 7200s  # 2 hours
+  restartJobOnWorkerRestart: false
+
+# Service account for the job
+serviceAccount: ml-pipeline-service@loandefaultprediction-kiran.iam.gserviceaccount.com
+
+# Network configuration
+network: projects/loandefaultprediction-kiran/global/networks/default
+
+# Labels for organization
+labels:
+  environment: production
+  model_type: gradient_boosting
+  project: loan_default_prediction
+  team: ml_engineering
