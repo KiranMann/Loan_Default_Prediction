@@ -34,7 +34,7 @@ GitHub no longer accepts passwords for Git operations. You need to use a **Perso
    - Click "+" → "New repository"
    - Repository name: `Loan_Default_Prediction_Kiran`
    - Description: `Complete ML Pipeline for Loan Default Prediction with GCP Deployment`
-   - Set to Public (recommended for portfolio)
+   - Set to **Private** (as requested)
    - **Don't initialize** with README, .gitignore, or license
    - Click "Create repository"
 
