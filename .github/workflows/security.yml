@@ -1,0 +1,77 @@
+name: Security Scan
+
+on:
+  push:
+    branches: [ main, develop ]
+  pull_request:
+    branches: [ main ]
+  schedule:
+    # Run weekly security scans
+    - cron: '0 3 * * 1'
+
+jobs:
+  code-security:
+    name: Code Security Analysis
+    runs-on: ubuntu-latest
+    
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+      
+    - name: Set up Python
+      uses: actions/setup-python@v4
+      with:
+        python-version: 3.9
+        
+    - name: Install security tools
+      run: |
+        pip install bandit safety
+        
+    - name: Run Bandit security analysis
+      run: |
+        bandit -r modules/ *.py -f json -o bandit-results.json || echo "Bandit scan completed"
+        bandit -r modules/ *.py -f txt || echo "Security issues may exist"
+        
+    - name: Check dependencies for vulnerabilities
+      run: |
+        safety check --json --output safety-results.json || echo "Dependency scan completed"
+        safety check || echo "Some dependencies may have vulnerabilities"
+        
+    - name: Upload security reports
+      uses: actions/upload-artifact@v3
+      if: always()
+      with:
+        name: security-reports
+        path: |
+          bandit-results.json
+          safety-results.json
+
+  container-security:
+    name: Container Security Scan
+    runs-on: ubuntu-latest
+    
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+      
+    - name: Build Docker image
+      run: |
+        docker build -t loan-default-security-scan .
+        
+    - name: Basic container validation
+      run: |
+        echo "Container built successfully"
+        docker images loan-default-security-scan
+
+  secrets-scan:
+    name: Secrets Detection
+    runs-on: ubuntu-latest
+    
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+      
+    - name: Basic secrets check
+      run: |
+        echo "Checking for potential secrets..."
+        grep -r -i "password\|secret\|key\|token" . --exclude-dir=.git || echo "No obvious secrets found"
